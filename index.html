@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Modern Shooter Game (Fixed)</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: "Segoe UI", sans-serif;
+      background: black;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    #gameArea {
+      position: relative;
+      width: 600px;
+      height: 100%;
+      max-height: 100vh;
+      background: linear-gradient(to bottom, #000428, #004e92);
+      overflow: hidden;
+      border: 3px solid #0ff;
+      box-shadow: 0 0 30px #0ff;
+      display: none;
+    }
+    @media (max-width: 650px) {
+      #gameArea { width: 100vw; }
+    }
+    #introScreen {
+      position: absolute;
+      width: 100vw;
+      height: 100vh;
+      background: black;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: cyan;
+      font-size: 40px;
+      font-weight: bold;
+      text-shadow: 0 0 20px #0ff, 0 0 40px blue;
+      animation: fadeOut 3s ease-in-out forwards;
+      z-index: 10;
+    }
+    @keyframes fadeOut { 0%{opacity:1;} 80%{opacity:1;} 100%{opacity:0;} }
+    .star { position: absolute; width: 2px; height: 2px; background: white; opacity: 0.8; border-radius: 50%; }
+    #player {
+      position: absolute; bottom: 20px; width: 50px; height: 50px;
+      background: linear-gradient(45deg, #00ffcc, #0066ff);
+      border-radius: 10px; box-shadow: 0 0 20px #00f, 0 0 40px #0ff;
+    }
+    .bullet {
+      position: absolute; width: 6px; height: 20px;
+      background: linear-gradient(to top, #ffff00, #ff0000);
+      border-radius: 3px; box-shadow: 0 0 10px yellow, 0 0 20px red;
+    }
+    .enemy {
+      position: absolute; width: 45px; height: 45px;
+      background: linear-gradient(45deg, #ff416c, #ff4b2b);
+      border-radius: 10px; box-shadow: 0 0 20px #f00, 0 0 40px #f80;
+    }
+    .boss {
+      position: absolute; width: 150px; height: 150px;
+      background: linear-gradient(45deg, purple, red);
+      border-radius: 20px; box-shadow: 0 0 30px purple, 0 0 60px red;
+    }
+    .bossBullet {
+      position: absolute; width: 20px; height: 20px; border-radius: 50%;
+      background: radial-gradient(circle, red, orange, darkred);
+      box-shadow: 0 0 15px red, 0 0 30px orange;
+    }
+    #bossHealth {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      width: 200px; height: 20px; border: 2px solid white;
+      background: rgba(0,0,0,0.5); display: none;
+    }
+    #bossBar { height: 100%; width: 100%; background: red; }
+    .powerup {
+      position: absolute; width: 30px; height: 30px; border-radius: 50%;
+      text-align: center; line-height: 30px; font-size: 20px;
+      background: gold; box-shadow: 0 0 15px yellow;
+    }
+    .explosion {
+      position: absolute; width: 50px; height: 50px; border-radius: 50%;
+      background: radial-gradient(circle, yellow, red, transparent);
+      animation: explode 0.5s ease-out forwards;
+    }
+    @keyframes explode { from{transform:scale(0.5);opacity:1;} to{transform:scale(2);opacity:0;} }
+    #scoreboard {
+      position: absolute; top: 40px; left: 50%; transform: translateX(-50%);
+      font-size: 20px; color: #fff; text-shadow: 0 0 10px #0ff, 0 0 20px #00f;
+    }
+    #levelScreen, #gameOverScreen {
+      position: absolute; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.85); display: flex; justify-content: center;
+      align-items: center; color: lime; font-size: 36px; font-weight: bold;
+      text-shadow: 0 0 20px lime, 0 0 40px green; z-index: 9; display: none;
+      flex-direction: column;
+    }
+    #controls {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 20px;
+    }
+    #controls button {
+      width: 60px; height: 60px; font-size: 24px; border-radius: 50%; border: none;
+      background: rgba(255,255,255,0.2); color: white; box-shadow: 0 0 10px #0ff;
+      touch-action: none; user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="introScreen">✨ SHIVAM GAMES STUDIO ✨</div>
+  <div id="gameArea">
+    <div id="bossHealth"><div id="bossBar"></div></div>
+    <div id="scoreboard">Score: 0 | Level: 1 | Lives: ❤️❤️❤️</div>
+    <div id="player"></div>
+    <div id="controls">
+      <button id="btnLeft">◀</button>
+      <button id="btnRight">▶</button>
+      <button id="btnShoot">🔫</button>
+    </div>
+  </div>
+  <div id="levelScreen">LEVEL COMPLETE!</div>
+  <div id="gameOverScreen"><div>💀 GAME OVER 💀</div><button onclick="location.reload()">Restart</button></div>
+
+  <!-- sounds -->
+  <audio id="shootSound" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"></audio>
+  <audio id="explosionSound" src="https://actions.google.com/sounds/v1/explosions/explosion.ogg"></audio>
+  <audio id="powerupSound" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"></audio>
+  <audio id="levelSound" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"></audio>
+  <audio id="gameOverSound" src="https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg"></audio>
+
+  <script>
+    const introScreen = document.getElementById("introScreen");
+    const gameArea = document.getElementById("gameArea");
+    const player = document.getElementById("player");
+    const scoreboard = document.getElementById("scoreboard");
+    const levelScreen = document.getElementById("levelScreen");
+    const gameOverScreen = document.getElementById("gameOverScreen");
+    const bossHealth = document.getElementById("bossHealth");
+    const bossBar = document.getElementById("bossBar");
+    // sounds
+    const shootSound = document.getElementById("shootSound");
+    const explosionSound = document.getElementById("explosionSound");
+    const powerupSound = document.getElementById("powerupSound");
+    const levelSound = document.getElementById("levelSound");
+    const gameOverSound = document.getElementById("gameOverSound");
+
+    let score=0, level=1, lives=3;
+    let keys={}, enemySpeed=2.5, enemiesKilled=0, enemiesToKill=8, enemySpawn;
+    let boss=null, bossHP=0, doubleBullet=false, shield=false, bossInterval;
+    let playerX=(gameArea.offsetWidth/2)-25;
+
+    function updatePlayer(){ player.style.left=playerX+"px"; }
+    updatePlayer();
+
+    function isColliding(a,b){
+      const ar=a.getBoundingClientRect(), br=b.getBoundingClientRect();
+      return !(ar.right<br.left||ar.left>br.right||ar.bottom<br.top||ar.top>br.bottom);
+    }
+
+    introScreen.addEventListener("animationend",()=>{
+      introScreen.remove();
+      gameArea.style.display="block";
+      updatePlayer(); spawnStars(); startLevel();
+    });
+
+    function spawnStars(){
+      for(let i=0;i<80;i++){
+        let star=document.createElement("div");
+        star.classList.add("star");
+        star.style.top=Math.random()*gameArea.offsetHeight+"px";
+        star.style.left=Math.random()*gameArea.offsetWidth+"px";
+        gameArea.appendChild(star);
+      }
+      setInterval(()=>{
+        document.querySelectorAll(".star").forEach(star=>{
+          let top=parseInt(star.style.top);
+          top+=2; if(top>gameArea.offsetHeight) top=0;
+          star.style.top=top+"px";
+        });
+      },50);
+    }
+
+    document.addEventListener("keydown",e=>{
+      keys[e.key]=true; if(e.code==="Space") shoot();
+    });
+    document.addEventListener("keyup",e=>keys[e.key]=false);
+
+    setInterval(()=>{
+      if(keys["ArrowLeft"]||keys["a"]) move(-8);
+      if(keys["ArrowRight"]||keys["d"]) move(8);
+    },20);
+
+    function move(step){
+      playerX+=step;
+      if(playerX<0) playerX=0;
+      if(playerX>gameArea.offsetWidth-50) playerX=gameArea.offsetWidth-50;
+      updatePlayer();
+    }
+
+    function shoot(){
+      shootSound.currentTime=0; shootSound.play();
+      makeBullet(playerX+22);
+      if(doubleBullet){ makeBullet(playerX+5); makeBullet(playerX+40); }
+    }
+
+    function makeBullet(xPos){
+      const bullet=document.createElement("div");
+      bullet.classList.add("bullet");
+      bullet.style.left=xPos+"px"; bullet.style.top=gameArea.offsetHeight-80+"px";
+      gameArea.appendChild(bullet);
+      let bulletInterval=setInterval(()=>{
+        if(!bullet.parentNode) return clearInterval(bulletInterval);
+        bullet.style.top=parseInt(bullet.style.top)-15+"px";
+        // enemy hit
+        document.querySelectorAll(".enemy").forEach(enemy=>{
+          if(isColliding(bullet,enemy)){
+            explosionSound.currentTime=0; explosionSound.play();
+            createExplosion(enemy.style.left,enemy.style.top);
+            enemy.remove(); bullet.remove(); clearInterval(bulletInterval);
+            score++; enemiesKilled++; updateScoreboard();
+            if(enemiesKilled>=enemiesToKill) levelComplete();
+            if(Math.random()<0.2) dropPowerup(parseInt(enemy.style.left),parseInt(enemy.style.top));
+          }
+        });
+        // boss hit
+        if(boss && isColliding(bullet,boss)){
+          bullet.remove(); clearInterval(bulletInterval);
+          bossHP-=5; bossHP=Math.max(bossHP,0);
+          bossBar.style.width=bossHP+"%";
+          if(bossHP<=0){
+            explosionSound.play(); createExplosion(boss.style.left,boss.style.top);
+            boss.remove(); boss=null; bossHealth.style.display="none";
+            clearInterval(bossInterval); levelComplete();
+          }
+        }
+        if(parseInt(bullet.style.top)<0){ bullet.remove(); clearInterval(bulletInterval); }
+      },25);
+    }
+
+    function createExplosion(x,y){
+      const boom=document.createElement("div");
+      boom.classList.add("explosion");
+      boom.style.left=parseInt(x)+"px";
+      boom.style.top=parseInt(y)+"px";
+      gameArea.appendChild(boom);
+      setTimeout(()=>boom.remove(),500);
+    }
+
+    function createEnemy(){
+      const enemy=document.createElement("div");
+      enemy.classList.add("enemy");
+      enemy.style.left=Math.random()*(gameArea.offsetWidth-45)+"px";
+      enemy.style.top="0px"; gameArea.appendChild(enemy);
+      let fallInterval=setInterval(()=>{
+        if(!enemy.parentNode) return clearInterval(fallInterval);
+        enemy.style.top=parseInt(enemy.style.top)+enemySpeed+"px";
+        if(isColliding(enemy,player)){
+          explosionSound.play(); enemy.remove(); clearInterval(fallInterval);
+          if(!shield){ lives--; updateScoreboard(); if(lives<=0) gameOver(); }
+          else { shield=false; }
+        }
+        if(parseInt(enemy.style.top)>gameArea.offsetHeight-50){
+          enemy.remove(); clearInterval(fallInterval);
+        }
+      },40);
+    }
+
+    function spawnBoss(){
+      boss=document.createElement("div");
+      boss.classList.add("boss");
+      boss.style.left=gameArea.offsetWidth/2-75+"px";
+      boss.style.top="50px"; gameArea.appendChild(boss);
+      bossHP=100; bossHealth.style.display="block"; bossBar.style.width="100%";
+      if(bossInterval) clearInterval(bossInterval);
+      bossInterval=setInterval(()=>{
+        if(boss) bossShoot(); else clearInterval(bossInterval);
+      },1500);
+    }
+
+    function bossShoot(){
+      if(!boss) return;
+      const bullet=document.createElement("div");
+      bullet.classList.add("bossBullet");
+      bullet.style.left=parseInt(boss.style.left)+70+"px";
+      bullet.style.top=parseInt(boss.style.top)+120+"px";
+      gameArea.appendChild(bullet);
+      let fall=setInterval(()=>{
+        if(!bullet.parentNode) return clearInterval(fall);
+        bullet.style.top=parseInt(bullet.style.top)+10+"px";
+        if(isColliding(bullet,player)){
+          explosionSound.play(); bullet.remove(); clearInterval(fall);
+          if(!shield){ lives--; updateScoreboard(); if(lives<=0) gameOver(); }
+          else { shield=false; }
+        }
+        if(parseInt(bullet.style.top)>gameArea.offsetHeight){
+          bullet.remove(); clearInterval(fall);
+        }
+      },40);
+    }
+
+    function dropPowerup(x,y){
+      const p=document.createElement("div");
+      p.classList.add("powerup");
+      let types=["❤️","🛡","💥"], type=types[Math.floor(Math.random()*types.length)];
+      p.textContent=type; p.style.left=x+"px"; p.style.top=y+"px"; gameArea.appendChild(p);
+      let fall=setInterval(()=>{
+        if(!p.parentNode) return clearInterval(fall);
+        p.style.top=parseInt(p.style.top)+5+"px";
+        if(isColliding(p,player)){
+          powerupSound.play();
+          if(type=="❤️") lives++;
+          if(type=="🛡") shield=true;
+          if(type=="💥"){ doubleBullet=true; setTimeout(()=>doubleBullet=false,8000); }
+          updateScoreboard(); p.remove(); clearInterval(fall);
+        }
+        if(parseInt(p.style.top)>gameArea.offsetHeight-50){ p.remove(); clearInterval(fall); }
+      },50);
+    }
+
+    function updateScoreboard(){
+      let lifeText=lives>0?"❤️".repeat(lives):"💀 0";
+      scoreboard.textContent=`Score: ${score} | Level: ${level} | Lives: ${lifeText}`;
+    }
+
+    function gameOver(){ clearInterval(enemySpawn); gameOverSound.play(); gameOverScreen.style.display="flex"; }
+
+    function levelComplete(){
+      clearInterval(enemySpawn);
+      document.querySelectorAll(".enemy").forEach(e=>e.remove());
+      if(boss){ boss.remove(); boss=null; bossHealth.style.display="none"; clearInterval(bossInterval); }
+      levelSound.play(); levelScreen.style.display="flex";
+      setTimeout(()=>{
+        levelScreen.style.display="none";
+        level++; enemiesKilled=0; enemySpeed+=0.3; enemiesToKill+=3;
+        startLevel();
+      },2000);
+    }
+
+    function startLevel(){
+      updateScoreboard();
+      if(level%3===0) spawnBoss();
+      else {
+        let spawnDelay=Math.max(400,2500-level*150);
+        enemySpawn=setInterval(createEnemy,spawnDelay);
+      }
+    }
+
+    // mobile touch
+    let leftInterval,rightInterval;
+    document.getElementById("btnLeft").addEventListener("pointerdown",e=>{
+      e.preventDefault(); clearInterval(leftInterval); leftInterval=setInterval(()=>move(-10),20);
+    });
+    document.getElementById("btnLeft").addEventListener("pointerup",e=>{
+      e.preventDefault(); clearInterval(leftInterval);
+    });
+    document.getElementById("btnRight").addEventListener("pointerdown",e=>{
+      e.preventDefault(); clearInterval(rightInterval); rightInterval=setInterval(()=>move(10),20);
+    });
+    document.getElementById("btnRight").addEventListener("pointerup",e=>{
+      e.preventDefault(); clearInterval(rightInterval);
+    });
+    document.getElementById("btnShoot").addEventListener("pointerdown",e=>{
+      e.preventDefault(); shoot();
+    });
+  </script>
+</body>
+</html>
